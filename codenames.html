@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1c1f24">
+<title>Codenames board for screen sharing</title>
+<style>
+:root{
+  --bg:#1c1f24; --panel:#272b32; --panel2:#333842; --line:#454b57;
+  --ink:#f2eee4; --dim:#b4b8c0;
+  --cream:#f6efdf; --cream-edge:#cfc4ab; --dark:#17181b;
+  --red:#b5132f; --red-lt:#ff7d8c; --blue:#1d47c4; --blue-lt:#8fb2ff;
+  --tan:#a8936c; --tan-ink:#2b2212; --gold:#f0c75e;
+  --sans:"Helvetica Neue",Helvetica,Arial,"Segoe UI",Roboto,sans-serif;
+  --cond:"Avenir Next Condensed","Roboto Condensed","Arial Narrow","Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box;margin:0}
+html{font-size:clamp(11.5px,min(1.05vw,2vh),34px);background:var(--bg)}
+html.keymode{font-size:16px}
+body{font-family:var(--sans);color:var(--ink);background:var(--bg);height:100vh;height:100dvh;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{cursor:default}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+[hidden]{display:none!important}
+.ico{width:1em;height:1em;fill:currentColor;flex:none;display:block}
+
+/* ---------- host board ---------- */
+#host{height:100%;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;gap:.7rem;padding:1.1rem 1.4rem .9rem;position:relative}
+#frame{position:fixed;inset:0;pointer-events:none;z-index:5;border:.4rem solid var(--t);box-shadow:inset 0 0 3.2rem -.6rem var(--t);transition:border-color .5s,box-shadow .5s}
+[data-turn=R]{--t:#d2203f;--tl:var(--red-lt)} [data-turn=B]{--t:#2f62ee;--tl:var(--blue-lt)}
+
+header{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);gap:1rem;align-items:stretch}
+.score{display:flex;align-items:center;gap:.7rem;padding:.35rem 1.1rem;border-radius:.5rem;font-family:var(--cond);font-weight:800;font-size:2.3rem;letter-spacing:.03em;border:.16rem solid transparent;transition:opacity .4s,border-color .4s;white-space:nowrap}
+.score .ico{font-size:1.5rem}
+.score b{font-size:3.1rem;line-height:1;font-variant-numeric:tabular-nums}
+.score.R{background:var(--red)} .score.B{background:var(--blue);justify-content:flex-end}
+.score.off{opacity:.62}.score.on{border-color:#fff}
+#mid{text-align:center;display:flex;flex-direction:column;justify-content:center;gap:.3rem;min-width:0}
+#turn{font-family:var(--cond);font-weight:800;font-size:2.1rem;line-height:1.05;letter-spacing:.05em;text-transform:uppercase;color:var(--tl)}
+#sub{display:flex;justify-content:center;align-items:center;gap:.9rem;min-width:0}
+#codeBtn{background:none;border:.1rem dashed #7d8492;border-radius:.3rem;padding:.12rem .6rem;font-size:1.05rem;white-space:nowrap;color:var(--dim)}
+#codeBtn b{color:var(--ink);letter-spacing:.06em}
+#codeBtn:hover{border-color:var(--gold);background:var(--panel)}
+#note{color:var(--dim);font-size:1.05rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+#clue{display:flex;align-items:center;gap:1rem;background:var(--panel);border-radius:.5rem;padding:.5rem .6rem .5rem 1.1rem;height:4.4rem}
+#clueForm{display:flex;gap:.6rem;flex:1;align-items:center;min-width:0}
+#clueForm label{color:var(--dim);font-size:1.05rem;white-space:nowrap}
+.field{background:#15171b;border:.12rem solid var(--line);border-radius:.35rem;padding:.45rem .7rem;font-size:1.3rem;height:3rem}
+#cw{flex:1;max-width:24rem;min-width:5rem;text-transform:uppercase;font-weight:700}
+#cw::placeholder,#loadIn::placeholder,#keyIn::placeholder{color:#989eaa;font-weight:400}
+#clueShow{flex:1;display:flex;align-items:center;gap:1.6rem;min-width:0}
+#clueText{font-family:var(--cond);font-weight:800;font-size:2.9rem;line-height:1;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--tl)}
+#guesses{display:flex;align-items:center;gap:.45rem;font-size:1.1rem;color:var(--dim);white-space:nowrap}
+.pip{width:1.25rem;height:1.25rem;border-radius:50%;border:.17rem solid var(--tl);background:var(--tl)}
+.pip.bonus{border-style:dashed;background:none}
+.pip.used{background:none;border:.17rem solid #5b616d}
+#result{flex:1;font-family:var(--cond);font-weight:800;font-size:1.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#clock{display:flex;align-items:center;gap:.6rem;background:#15171b;border:.12rem solid var(--line);border-radius:.35rem;height:3rem;padding:0 .8rem;font-size:1.05rem;white-space:nowrap}
+#clock b{font-size:1.9rem;font-variant-numeric:tabular-nums;min-width:4.1rem;text-align:center}
+#clock.low b{color:var(--gold)} #clock.done{background:var(--gold);color:#17181b;border-color:var(--gold)}
+.btn{background:var(--panel2);border:.1rem solid #565d6a;border-radius:.35rem;padding:0 1rem;height:2.6rem;font-weight:600;font-size:1.1rem;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:.5rem}
+.btn:hover:not(:disabled){background:#454c59;border-color:#8b93a2}
+.btn:disabled{opacity:.45}
+.btn.main{background:var(--cream);color:var(--dark);border-color:var(--cream)} .btn.main:hover:not(:disabled){background:#fff}
+.btn.danger{background:#7d1024;border-color:#d4455c}.btn.danger:hover:not(:disabled){background:#9a152e}
+#endBtn,#againBtn{height:3rem;padding:0 1.5rem;font-size:1.25rem}
+
+#board{display:grid;grid-template:repeat(5,minmax(0,1fr))/repeat(5,minmax(0,1fr));gap:.65rem;min-height:0}
+.card{container-type:size;perspective:60rem;background:none;border:0;padding:0;border-radius:.5rem;position:relative;transition:transform .15s}
+.inner{position:absolute;inset:0;transform-style:preserve-3d;transition:transform .55s cubic-bezier(.45,.05,.3,1)}
+.card.up .inner{transform:rotateX(180deg)}
+.face{position:absolute;inset:0;border-radius:.5rem;display:flex;align-items:center;justify-content:center;backface-visibility:hidden;-webkit-backface-visibility:hidden;overflow:hidden}
+.front{background:var(--cream);color:var(--dark);box-shadow:inset 0 -.3rem 0 var(--cream-edge),0 .15rem .4rem #0008}
+.word{font-weight:800;text-transform:uppercase;letter-spacing:.01em;line-height:1;font-size:min(42cqh,19cqw,calc(118cqw / var(--n)));white-space:nowrap}
+.pos{position:absolute;left:.55rem;top:.45rem;font-size:.95rem;font-weight:600;color:#6b6250;line-height:1}
+.card:not(.up):not(:disabled):hover{transform:translateY(-.2rem)}
+.card:not(.up):not(:disabled):hover .front{background:#fff;box-shadow:inset 0 0 0 .28rem var(--gold),0 .5rem 1rem #000a}
+.card:disabled{color:inherit}
+.back{transform:rotateX(180deg);flex-direction:column;gap:5cqh;background:var(--panel2)}
+.back .word{font-size:min(28cqh,14cqw,calc(100cqw / var(--n)))}
+.back .ico{font-size:36cqh}
+.tR{background:repeating-linear-gradient(135deg,#0000 0 .9rem,#ffffff14 .9rem 1.8rem),var(--red);color:#fff}
+.tB{background:radial-gradient(#ffffff26 18%,#0000 20%) 0 0/1.3rem 1.3rem,var(--blue);color:#fff}
+.tN{background:var(--tan);color:var(--tan-ink)}
+.tX{background:#000;color:#fff;box-shadow:inset 0 0 0 .32rem #e0213f}
+.tX .ico{color:#ff4d66}
+.card.late .back{filter:brightness(.62) saturate(.8)}
+.card.last .back{outline:.22rem solid #fff;outline-offset:-.5rem}
+
+footer{display:flex;gap:.6rem;align-items:center}
+footer .sp{flex:1}
+#undoBtn span{max-width:15rem;overflow:hidden;text-overflow:ellipsis}
+.seg{display:flex;align-items:center;border:.1rem solid #565d6a;border-radius:.35rem;height:2.6rem;overflow:hidden;font-size:1.05rem}
+.seg span{padding:0 .8rem;color:var(--dim)}
+.seg button{background:var(--panel2);border:0;border-left:.1rem solid #565d6a;height:100%;padding:0 .8rem}
+.seg button:hover{background:#454c59}
+.seg button[aria-pressed=true]{background:var(--cream);color:var(--dark);font-weight:700}
+.seg button:focus-visible{outline-offset:-3px}
+
+/* ---------- dialogs ---------- */
+dialog{margin:auto;border:0;border-radius:.7rem;background:var(--panel);color:var(--ink);padding:1.8rem 2rem;width:min(36rem,92vw);max-height:92vh;font-size:1.15rem;line-height:1.45;box-shadow:0 1.5rem 4rem #000c}
+dialog::backdrop{background:#0b0c0eb0}
+dialog h2{font-size:1.7rem;line-height:1.2;margin-bottom:.6rem}
+dialog p{margin-bottom:.9rem}
+dialog .row{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.9rem}
+dialog .field{flex:1;min-width:8rem;text-transform:uppercase}
+dialog hr{border:0;border-top:1px solid var(--line);margin:1.3rem 0}
+.big{font-size:2.4rem;font-weight:800;letter-spacing:.06em;color:var(--gold);line-height:1.2}
+.err{color:#ffb3bd;min-height:1.4em;font-size:1rem;margin:.3rem 0 0}
+#win{width:min(44rem,92vw);text-align:center;padding:2.4rem;border:.3rem solid #fff}
+#win::backdrop{background:#0b0c0e80}
+#win.R{background:var(--red)}#win.B{background:var(--blue)}#win.X{background:#000;border-color:#e0213f}
+#win .ico{font-size:5rem;margin:0 auto .8rem}
+#win.X .ico{color:#ff4d66}
+#win h2{font-family:var(--cond);font-size:4.2rem;text-transform:uppercase;letter-spacing:.03em;line-height:1;font-weight:800}
+#win p{font-size:1.4rem}
+#win .row{justify-content:center}
+#win .btn{height:3.1rem}
+#win[open]{animation:pop .4s cubic-bezier(.2,1.3,.4,1)}
+@keyframes pop{from{transform:scale(.8);opacity:0}}
+#confetti{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
+
+/* ---------- keycard view ---------- */
+#key{height:100%;display:flex;flex-direction:column;gap:.7rem;padding:max(.8rem,env(safe-area-inset-top)) .8rem max(.8rem,env(safe-area-inset-bottom));max-width:60rem;margin:0 auto}
+#keyAsk{margin:auto;width:min(24rem,100%);display:flex;flex-direction:column;gap:.9rem;line-height:1.45}
+#keyAsk .field{width:100%;height:3.4rem;font-size:1.5rem;text-transform:uppercase;font-weight:700}
+#keyAsk .btn{height:3rem}
+.link{background:none;border:0;color:var(--dim);text-decoration:underline;text-underline-offset:3px;padding:.6rem}
+#keyCard{flex:1;display:flex;flex-direction:column;gap:.6rem;min-height:0}
+#keyTop{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
+#keyTop strong{font-size:1.4rem;letter-spacing:.05em}
+#keyFirst{padding:.45rem .8rem;border-radius:.4rem;font-weight:700;display:flex;align-items:center;gap:.5rem;justify-content:center}
+#keyGrid{flex:1;min-height:0;display:grid;grid-template:repeat(5,minmax(0,1fr))/repeat(5,minmax(0,1fr));gap:.35rem;max-height:46rem}
+.kc{container-type:size;border:0;border-radius:.35rem;padding:0;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
+.kc .ico{font-size:min(34cqh,30cqw);margin-bottom:6cqh}
+.kc .word{font-size:min(26cqh,16cqw,calc(122cqw / var(--n)))}
+.kc.gone{opacity:.28}.kc.gone .word{text-decoration:line-through}
+#legend{display:flex;flex-wrap:wrap;gap:.3rem 1rem;justify-content:center;font-size:.9rem;color:var(--dim)}
+#legend span{display:flex;align-items:center;gap:.35rem}
+#keyFoot{display:flex;justify-content:space-between;align-items:center;font-size:.9rem;color:var(--dim);gap:.5rem}
+
+@media (max-width:760px){
+  #host{padding:.8rem;gap:.5rem}
+  header{grid-template-columns:1fr 1fr}#mid{grid-column:1/-1;grid-row:1}
+  #note,#clueForm label,.pos{display:none}
+  #clue{height:auto;flex-wrap:wrap}footer{flex-wrap:wrap}footer .sp{display:none}
+  #board{gap:.3rem}
+}
+@media (prefers-reduced-motion:reduce){
+  .inner,.card,#frame{transition:none}#win[open]{animation:none}
+}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="iR" viewBox="0 0 24 24"><path d="M12 2 23 21H1z"/></symbol>
+  <symbol id="iB" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/></symbol>
+  <symbol id="iN" viewBox="0 0 24 24"><circle cx="12" cy="7" r="5"/><path d="M2 23c0-6 4-9.5 10-9.5S22 17 22 23z"/></symbol>
+  <symbol id="iX" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 1C6 1 2 5 2 10.5c0 3.300 1.500 5.700 4 7.200V21a2 2 0 0 0 2 2h1.500v-3h1.700v3h1.600v-3h1.700v3H16a2 2 0 0 0 2-2v-3.300c2.500-1.500 4-3.900 4-7.200C22 5 18 1 12 1zM8 9a2.600 2.600 0 1 1 0 5.200A2.600 2.600 0 0 1 8 9zm8 0a2.600 2.600 0 1 1 0 5.200A2.600 2.600 0 0 1 16 9zm-4 5 1.500 3h-3z"/></symbol>
+</svg>
+
+<main id="host" hidden>
+  <div id="frame"></div>
+  <header>
+    <div class="score R" id="sR"><svg class="ico"><use href="#iR"/></svg>RED: <b id="nR"></b></div>
+    <div id="mid">
+      <div id="turn"></div>
+      <div id="sub"><button id="codeBtn" title="Copy this code, or play a specific one">Code <b id="code"></b></button><span id="note" role="status"></span></div>
+    </div>
+    <div class="score B" id="sB"><svg class="ico"><use href="#iB"/></svg>BLUE: <b id="nB"></b></div>
+  </header>
+
+  <section id="clue" aria-label="Clue">
+    <form id="clueForm" autocomplete="off">
+      <label for="cw" id="cwLabel">Clue</label>
+      <input class="field" id="cw" maxlength="28" placeholder="Type clue, e.g. ocean 2" spellcheck="false">
+      <select class="field" id="cn" aria-label="Clue number">
+        <option value="">No.</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>0</option><option value="inf">∞</option>
+      </select>
+      <button class="btn" style="height:3rem">Show clue</button>
+    </form>
+    <div id="clueShow">
+      <div id="clueText"></div><div id="guesses"></div>
+      <button class="btn" id="editBtn">Edit</button>
+    </div>
+    <div id="result"></div>
+    <button id="clock" title="Start or pause the timer"><b id="clockT"></b><span id="clockL"></span></button>
+    <button class="btn main" id="endBtn">End turn</button>
+    <button class="btn main" id="againBtn">New game</button>
+  </section>
+
+  <section id="board" aria-label="Word board"></section>
+
+  <footer>
+    <button class="btn" id="undoBtn"><span></span></button>
+    <button class="btn" id="newBtn">New game</button>
+    <button class="btn" id="keyBtn">Spymaster key</button>
+    <div class="sp"></div>
+    <div class="seg" id="seg" role="group" aria-label="Turn timer"><span>Timer</span><button data-s="0">Off</button><button data-s="60">60s</button><button data-s="90">90s</button><button data-s="120">2m</button></div>
+    <button class="btn" id="fullBtn">Full screen</button>
+    <button class="btn" id="muteBtn"></button>
+  </footer>
+</main>
+
+<section id="key" hidden>
+  <form id="keyAsk" autocomplete="off">
+    <h1 style="font-size:1.7rem">Spymaster keycard</h1>
+    <p>Type the code shown at the top of the shared board. Keep this screen to yourself.</p>
+    <input class="field" id="keyIn" aria-label="Board code" placeholder="AGENT-42" maxlength="24" autocapitalize="characters" autocorrect="off" spellcheck="false">
+    <p class="err" id="keyErr" role="alert"></p>
+    <button class="btn main">Show my keycard</button>
+    <button type="button" class="link" id="toHost1">Host the board on this device instead</button>
+  </form>
+  <div id="keyCard">
+    <div id="keyTop"><strong id="keyCode"></strong><button class="btn" id="keyChange">Change code</button></div>
+    <div id="keyFirst"></div>
+    <div id="keyGrid"></div>
+    <div id="legend">
+      <span><svg class="ico" style="color:var(--red-lt)"><use href="#iR"/></svg>Red</span>
+      <span><svg class="ico" style="color:var(--blue-lt)"><use href="#iB"/></svg>Blue</span>
+      <span><svg class="ico" style="color:#d3bd92"><use href="#iN"/></svg>Bystander</span>
+      <span><svg class="ico" style="color:#ff4d66"><use href="#iX"/></svg>Assassin</span>
+    </div>
+    <div id="keyFoot"><span>Tap a word to cross it off.</span><button class="link" id="toHost2">Back to board</button></div>
+  </div>
+</section>
+
+<dialog id="dNew">
+  <h2>Start a new game?</h2>
+  <p>The current board will be cleared. This can't be undone.</p>
+  <div class="row"><button class="btn main" id="newYes">New game</button><button class="btn" data-close>Keep playing</button></div>
+</dialog>
+
+<dialog id="dCode">
+  <h2>Board code</h2>
+  <p class="big" id="dCodeT"></p>
+  <p>The same code always makes the same board and keycard.</p>
+  <button class="btn" id="copyCode">Copy code</button>
+  <hr>
+  <form id="loadForm" autocomplete="off">
+    <label for="loadIn">Play a specific code</label>
+    <div class="row" style="margin-top:.4rem"><input class="field" id="loadIn" maxlength="24" placeholder="AGENT-42" spellcheck="false"><button class="btn">Load board</button></div>
+    <p class="err" id="loadErr" role="alert"></p>
+  </form>
+  <button class="btn" data-close>Close</button>
+</dialog>
+
+<dialog id="dKey">
+  <h2>Spymasters: get your key</h2>
+  <p>On your own phone or laptop, open this same page and enter:</p>
+  <p class="big" id="dKeyT"></p>
+  <p id="linkHelp"></p>
+  <div class="row" style="margin-top:0"><button class="btn main" id="copyLink">Copy keycard link</button><button class="btn" data-close>Close</button></div>
+  <hr>
+  <p>Opening the key here shows every answer to anyone watching this screen.</p>
+  <button class="btn danger" id="showHere">Show key on this screen</button>
+</dialog>
+
+<dialog id="win">
+  <svg class="ico"><use id="winI"/></svg>
+  <h2 id="winT"></h2><p id="winP"></p>
+  <div class="row"><button class="btn main" id="winNew">New game</button><button class="btn" id="winSee">See final board</button><button class="btn" id="winUndo">Undo last move</button></div>
+</dialog>
+<canvas id="confetti" hidden></canvas>
+
+<script>
+'use strict';
+/* ===== Word bank =====
+   Changing this list changes every board, so everyone must use the same copy of the file. */
+const WORDS = `
+ACORN AIRPORT ALARM ALBUM ALIEN ALLEY ANCHOR ANGEL ANT APPLE APRON ARCH ARENA ARMOR ARROW ATLAS ATTIC AVALANCHE AXE
+BACON BADGE BAG BAKERY BALLOON BAMBOO BANANA BAND BANK BARK BARREL BASEMENT BASKET BAT BATTERY BEACH BEAR BEARD BED BEE BELL BELT BENCH BERRY BICYCLE BILL BLANKET BLOCK BOARD BOLT BOMB BOOK BOOT BOTTLE BOW BOWL BOX BRAIN BRICK BRIDGE BROOM BRUSH BUBBLE BUCKET BUG BULB BUTTER BUTTON
+CABIN CACTUS CAGE CAKE CAMEL CAMERA CAMP CANDLE CANDY CANE CANNON CANOE CAPE CAPTAIN CARD CARROT CASTLE CAT CAVE CELL CHAIN CHAIR CHALK CHARGE CHEESE CHERRY CHEST CHICKEN CHIMNEY CHIP CHOCOLATE CIRCUS CLIFF CLOAK CLOCK CLOUD CLOWN CLUB COACH COAL COAST COAT COFFEE COIN COMET COMPASS COPPER CORAL CORN COTTON COURT COWBOY CRAB CRANE CRICKET CROWN CRYSTAL CURTAIN CYCLE
+DANCE DART DECK DEER DENTIST DESERT DESK DIAMOND DICE DINOSAUR DIVER DOCTOR DOG DOLL DOLPHIN DONKEY DOOR DRAGON DRAWER DRESS DRILL DRUM DUCK DUST
+EAGLE EAR EARTH EGG ELBOW ELEPHANT ENGINE ENVELOPE EYE
+FACTORY FAN FARM FEATHER FENCE FERRY FILE FILM FINGER FIRE FISH FLAG FLOOD FLUTE FOG FOOT FOREST FORK FOUNTAIN FOX FRAME FREEZER FROG
+GARAGE GARDEN GATE GHOST GIANT GLASS GLOVE GLUE GOAT GOLD GRAPE GRASS GUITAR GYM
+HAMMER HAND HARBOR HARP HAT HAWK HEART HELMET HERO HOLE HONEY HOOK HORN HORSE HOSPITAL HOTEL
+ICE ICEBERG IGLOO INK IRON ISLAND IVORY
+JACKET JAIL JAM JAR JELLY JET JEWEL JOKER JUDGE JUNGLE
+KANGAROO KETCHUP KETTLE KEY KING KITCHEN KITE KNIFE KNIGHT KNOT
+LADDER LAKE LAMP LASER LAVA LAWYER LEAF LEMON LETTER LIBRARY LIGHTNING LINE LION LOCK LOG
+MAGNET MAIL MAP MARBLE MARKET MASK MATCH MAZE MEDAL MERMAID MICROSCOPE MILK MINE MIRROR MISSILE MONKEY MOON MOTH MOUNTAIN MOUSE MOUTH MUD MUMMY MUSEUM MUSHROOM
+NAIL NEEDLE NEST NET NIGHT NINJA NOSE NOTE NURSE NUT
+OCEAN OCTOPUS OLIVE ONION OPERA ORANGE ORCHESTRA OVEN OWL OYSTER
+PAINT PALACE PALM PAN PANDA PANTS PAPER PARACHUTE PARK PARROT PASSPORT PASTE PEACH PEARL PENCIL PENGUIN PEPPER PIANO PIE PILLOW PILOT PIPE PIRATE PISTON PITCH PIZZA PLANE PLANET PLATE PLUG POCKET POET POINT POISON POLE POOL POTATO PRESS PRINCESS PUMPKIN PUPPET PYRAMID
+QUEEN QUILT RABBIT RADAR RADIO RAIN RAINBOW RANGER RAZOR RECORD RIBBON RICE RING RIVER ROBOT ROCK ROCKET ROOF ROOT ROPE ROSE RUBY RULER RUST
+SADDLE SAIL SALT SAND SANDWICH SATELLITE SATURN SAUCE SCALE SCARF SCHOOL SCISSORS SCREEN SEAL SHADOW SHARK SHEEP SHELL SHIP SHOE SHOWER SILK SINK SKATE SLEEVE SLIDE SMOKE SNAKE SNOWMAN SOAP SOCK SOLDIER SOUP SPACE SPIDER SPOON SPRING SPY SQUARE STADIUM STAFF STAMP STAR STATUE STICK STORM STRAW STREAM SUBMARINE SUGAR SUIT SUITCASE SWAMP SWING SWITCH SWORD
+TABLE TAIL TANK TAP TAXI TEACHER TELESCOPE TEMPLE TENT THEATER THIEF THUMB TICKET TIE TIGER TIRE TOAST TOMATO TOOTH TORCH TOWER TRACK TRAIN TREASURE TREE TRIANGLE TRIP TROPHY TRUMPET TRUNK TUNNEL TURKEY TURTLE
+UMBRELLA UNICORN VACUUM VALLEY VAMPIRE VIOLIN VOLCANO WAGON WALL WALLET WATCH WAVE WEB WELL WHALE WHEEL WHIP WHISTLE WIG WINDMILL WINDOW WING WITCH WIZARD WOLF WORM YARN ZEBRA ZIPPER`.trim().split(/\s+/);
+const CODE_WORDS = 'AGENT RAVEN COBRA VAULT CIPHER FALCON SHADOW EMBER GHOST ONYX VIPER ORBIT DELTA SABLE NOMAD ROGUE TITAN ZENITH HARBOR WINTER MARBLE JACKAL LOTUS METRO NOVA PRISM QUARTZ RADAR SIGNAL TUNDRA UMBRA VECTOR WALNUT YANKEE ZULU ARGON BISHOP CINDER DOMINO ECHO FLINT GAMMA HAZARD INDIGO JUNIPER KODIAK LANTERN MIRAGE'.split(' ');
+
+/* ===== Seeded generation ===== */
+// Case, spaces and punctuation are ignored, so "agent 42" matches "AGENT-42".
+const canon = s => String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,20);
+const pretty = s => { const c=canon(s), m=c.match(/^([A-Z]+)(\d+)$/); return m ? m[1]+'-'+m[2] : c; };
+function hash(s){ let h=0x811c9dc5; for(const c of s){ h^=c.charCodeAt(0); h=Math.imul(h,0x01000193); } h^=h>>>16; h=Math.imul(h,0x85ebca6b); h^=h>>>13; return h>>>0; }
+function mulberry32(a){ return () => { a=(a+0x6D2B79F5)|0; let t=Math.imul(a^(a>>>15),1|a); t=(t+Math.imul(t^(t>>>7),61|t))^t; return ((t^(t>>>14))>>>0)/4294967296; }; }
+function shuffle(a,rnd){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(rnd()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function makeBoard(code){
+  const rnd=mulberry32(hash(canon(code)));
+  const words=shuffle([...new Set(WORDS)],rnd).slice(0,25);
+  const first=rnd()<.5?'R':'B';
+  const key=shuffle([...first.repeat(9),...other(first).repeat(8),...'NNNNNNN','X'],rnd);
+  return {code:pretty(code),words,key,first};
+}
+function other(t){ return t==='R'?'B':'R'; }
+const NAME={R:'Red',B:'Blue'};
+function randomCode(not){ let c; do c=CODE_WORDS[Math.floor(Math.random()*CODE_WORDS.length)]+'-'+(10+Math.floor(Math.random()*90)); while(c===not); return c; }
+
+/* ===== State ===== */
+const $=id=>document.getElementById(id);
+const store={get(k){try{return JSON.parse(localStorage.getItem('spyboard.'+k))}catch(e){return null}},set(k,v){try{localStorage.setItem('spyboard.'+k,JSON.stringify(v))}catch(e){}}};
+let G,S,hist=[],muted=store.get('muted')===true;
+let T={len:store.get('timer')||0,left:0,run:false,ends:0,done:false};
+let endToken=0, editing=false;
+const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+const left=t=>G.key.filter((k,i)=>k===t&&!S.rev[i]).length;
+const save=()=>store.set('game',{code:G.code,S,hist});
+function snap(label){ syncT(); hist.push({label,S:JSON.stringify(S),t:[T.left,T.run,T.done]}); }
+
+function start(code){
+  G=makeBoard(code);
+  S={rev:Array(25).fill(false),turn:G.first,clue:null,used:0,winner:null,why:'',last:-1,note:`${NAME[G.first]} goes first with 9 words.`};
+  hist=[]; editing=false; endToken++; resetT(); closeAll(); stopConfetti(); buildCards(); render(); save();
+}
+function newGame(){ start(randomCode(G&&G.code)); }
+function askNew(){ (S.rev.some(Boolean)&&!S.winner)||S.clue&&!S.winner ? $('dNew').showModal() : newGame(); }
+
+function pass(why){ S.turn=other(S.turn); S.clue=null; S.used=0; S.note=why; editing=false; resetT(); }
+
+function reveal(i){
+  if(S.winner||S.rev[i]) return;
+  const w=G.words[i], k=G.key[i], me=S.turn, opp=other(me);
+  snap(w); S.rev[i]=true; S.last=i;
+  let sound;
+  if(k==='X'){ S.winner=opp; S.why='X'; S.note=`${NAME[me]} hit the assassin.`; sound='assassin'; }
+  else if(k===me){
+    S.used++; sound='good';
+    const c=S.clue, lim=limit(c);
+    S.note=`${w} is ${NAME[me]}. Correct!`;
+    if(!left(me)) win(me);
+    else if(c&&S.used>=lim) pass(`${w} is ${NAME[me]}. Out of guesses.`);
+  }
+  else if(k===opp){ sound='bad'; if(!left(opp)) win(opp); else pass(`${w} belongs to ${NAME[opp]}. Turn over.`); }
+  else { sound='neutral'; pass(`${w} is a bystander. Turn over.`); }
+  if(S.winner){ pauseT(); if(k!=='X') sound='win'; }
+  play(sound); render(); save();
+  if(S.winner) finale();
+}
+function win(t){ S.winner=t; S.why='W'; S.note=`${NAME[t]} found every word.`; }
+// A clue number allows that many guesses plus one; 0 and infinity are unlimited.
+function limit(c){ return !c||c.num===''||c.num==='0'||c.num==='inf' ? Infinity : +c.num+1; }
+
+function undo(){
+  const h=hist.pop(); if(!h) return;
+  endToken++; stopConfetti(); closeAll(); editing=false;
+  S=JSON.parse(h.S); S.note=`Undid ${h.label}.`;
+  if(T.len){ T.left=Math.min(h.t[0]||T.len,T.len); T.done=h.t[2]; T.run=false; if(h.t[1]) runT(); }
+  render(); save();
+}
+function endTurn(){ if(S.winner) return; const was=S.turn; snap('end of turn'); pass(`${NAME[was]} ended their turn.`); play('click'); render(); save(); }
+
+/* ===== End of game ===== */
+function finale(){
+  const me=++endToken, x=S.why==='X';
+  setTimeout(()=>{
+    if(me!==endToken) return;
+    showWin(); if(!x) confetti(S.winner);
+  }, reduce?300:x?1300:1000);
+}
+function showWin(){
+  const x=S.why==='X', w=S.winner, d=$('win');
+  d.className=x?'X':w; $('winI').setAttribute('href','#i'+(x?'X':w));
+  $('winT').textContent=x?'Assassin!':`${NAME[w]} team wins!`;
+  $('winP').textContent=x?`${NAME[other(w)]} picked ${G.words[S.last]}. ${NAME[w]} team wins.`:'Every agent found.';
+  if(!$('host').hidden&&!d.open) d.showModal();
+}
+let confRAF=0;
+function stopConfetti(){ cancelAnimationFrame(confRAF); $('confetti').hidden=true; }
+function confetti(team){
+  if(reduce) return;
+  const c=$('confetti'),x=c.getContext('2d'); $('win').append(c); c.hidden=false; c.width=innerWidth; c.height=innerHeight;
+  const cols=team==='R'?['#ff7d8c','#fff','#f0c75e','#b5132f']:['#8fb2ff','#fff','#f0c75e','#1d47c4'];
+  const p=Array.from({length:170},(_,i)=>({x:Math.random()*c.width,y:-Math.random()*c.height*.9,v:3+Math.random()*4,s:6+Math.random()*9,a:Math.random()*6,c:cols[i%4]}));
+  const t0=performance.now();
+  (function f(t){ x.clearRect(0,0,c.width,c.height);
+    for(const q of p){ q.y+=q.v; q.a+=.08; x.save(); x.translate(q.x+Math.sin(q.a)*14,q.y); x.rotate(q.a); x.fillStyle=q.c; x.fillRect(-q.s/2,-q.s/4,q.s,q.s/2); x.restore(); }
+    if(t-t0<5000) confRAF=requestAnimationFrame(f); else stopConfetti();
+  })(t0);
+}
+
+/* ===== Rendering ===== */
+const ico=t=>`<svg class="ico" aria-hidden="true"><use href="#i${t}"/></svg>`;
+const KIND={R:'Red',B:'Blue',N:'Bystander',X:'Assassin'};
+function buildCards(){
+  $('board').innerHTML=G.words.map((w,i)=>`<button class="card" data-i="${i}" style="--n:${Math.max(w.length,4)}"><span class="inner"><span class="face front"><span class="pos">${'ABCDE'[i/5|0]}${i%5+1}</span><span class="word">${w}</span></span><span class="face back"></span></span></button>`).join('');
+}
+function render(){
+  const over=!!S.winner, t=S.turn;
+  $('host').dataset.turn=over?S.winner:t;
+  $('nR').textContent=left('R'); $('nB').textContent=left('B');
+  $('sR').className='score R '+((over?S.winner:t)==='R'?'on':'off'); $('sB').className='score B '+((over?S.winner:t)==='B'?'on':'off');
+  $('turn').textContent=over?`${NAME[S.winner]} team wins`:`${NAME[t]} team's turn`;
+  $('code').textContent=G.code; $('note').textContent=S.note;
+
+  // Colors are only written to the page once a card is revealed, or the game is over.
+  let late=0;
+  document.querySelectorAll('.card').forEach((el,i)=>{
+    const up=S.rev[i]||over, back=el.querySelector('.back'), k=G.key[i];
+    clearTimeout(el._t);
+    if(up){ back.className='face back t'+k; back.innerHTML=ico(k)+`<span class="word">${G.words[i]}</span>`; }
+    else if(el.classList.contains('up')) el._t=setTimeout(()=>{back.className='face back';back.innerHTML='';},600);
+    el.querySelector('.inner').style.transitionDelay=up&&!S.rev[i]&&!el.classList.contains('up')&&!reduce?(.7+.05*late++)+'s':'0s';
+    el.classList.toggle('up',up); el.classList.toggle('late',over&&!S.rev[i]); el.classList.toggle('last',i===S.last&&S.rev[i]);
+    el.disabled=up; el.setAttribute('aria-label',up?`${G.words[i]}, ${KIND[k]}`:G.words[i]);
+  });
+
+  // clue bar
+  const c=S.clue, form=!over&&(!c||editing);
+  $('clueForm').hidden=!form; $('clueShow').hidden=over||form; $('result').hidden=!over;
+  $('endBtn').hidden=over; $('againBtn').hidden=!over;
+  $('cwLabel').textContent=`${NAME[t]} clue`;
+  if(!form||!editing&&!c){ if(document.activeElement!==$('cw')||!form){ $('cw').value=''; $('cn').value=''; } }
+  if(over) $('result').textContent=S.note;
+  if(c){
+    $('clueText').textContent=c.word+(c.num===''?'':' - '+(c.num==='inf'?'∞':c.num));
+    const lim=limit(c);
+    $('guesses').innerHTML=lim===Infinity?(c.num===''?'':'Unlimited guesses'):
+      `<span>Guesses left: <b style="color:var(--ink)">${Math.max(0,lim-S.used)}</b></span>`+Array.from({length:lim},(_,i)=>`<i class="pip ${i<S.used?'used':i===lim-1?'bonus':''}"></i>`).join('');
+    $('guesses').title='The dashed dot is the one bonus guess.';
+  }
+  const h=hist[hist.length-1];
+  $('undoBtn').disabled=!h; $('undoBtn').firstElementChild.textContent=h?'Undo '+h.label:'Undo last move';
+  $('muteBtn').textContent=muted?'Sound off':'Sound on'; $('muteBtn').setAttribute('aria-pressed',!muted);
+  document.querySelectorAll('#seg button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===T.len));
+  drawT();
+}
+
+/* ===== Clue ===== */
+$('clueForm').onsubmit=e=>{
+  e.preventDefault();
+  let w=$('cw').value.trim().toUpperCase(), n=$('cn').value;
+  const m=w.match(/^(.*?)[\s\-–—:,(]+(\d|∞)\)?$/);          // accepts "ocean 2" or "OCEAN - 2"
+  if(m){ w=m[1].trim(); n=m[2]==='∞'?'inf':m[2]; }
+  if(!w){ $('cw').focus(); return; }
+  snap(editing?'clue edit':'clue '+w);
+  const fresh=!editing; editing=false; S.clue={word:w,num:n};
+  S.note=G.words.some((x,i)=>x===w&&!S.rev[i])?`Check the rules: ${w} is a word on the board.`:fresh?`${NAME[S.turn]}, start guessing.`:'Clue updated.';
+  $('cw').blur(); if(fresh&&T.len&&!T.done) runT();
+  play('click'); render(); save();
+};
+$('editBtn').onclick=()=>{ editing=true; render(); $('cw').value=S.clue.word; $('cn').value=S.clue.num; $('cw').focus(); $('cw').select(); };
+$('cw').onkeydown=e=>{ if(e.key==='Escape'&&editing){ editing=false; render(); } };
+
+/* ===== Timer ===== */
+function syncT(){ if(T.run) T.left=Math.max(0,(T.ends-Date.now())/1000); }
+function resetT(){ T.left=T.len; T.run=false; T.done=false; }
+function runT(){ if(T.left<=0) T.left=T.len; T.done=false; T.ends=Date.now()+T.left*1000; T.run=true; T.sec=Math.ceil(T.left); }
+function pauseT(){ syncT(); T.run=false; }
+function drawT(){
+  const c=$('clock'); c.hidden=!T.len||!!S.winner; syncT();
+  const s=Math.ceil(T.left); $('clockT').textContent=`${s/60|0}:${String(s%60).padStart(2,'0')}`;
+  $('clockL').textContent=T.done?"Time's up":T.run?'Pause':T.left<T.len?'Resume':'Start';
+  c.className=T.done?'done':T.run&&s<=10?'low':'';
+}
+setInterval(()=>{ if(!S||!T.run) return; syncT(); const s=Math.ceil(T.left);
+  if(T.left<=0){ T.run=false; T.done=true; S.note="Time's up. Take a final guess or end the turn."; $('note').textContent=S.note; play('chime'); }
+  else if(s!==T.sec&&s<=5) play('tick');
+  T.sec=s; drawT(); },200);
+$('clock').onclick=()=>{ T.run?pauseT():runT(); drawT(); };
+$('seg').onclick=e=>{ const b=e.target.closest('button'); if(!b) return; T.len=+b.dataset.s; store.set('timer',T.len); resetT(); if(T.len&&S.clue&&!S.winner) runT(); render(); };
+
+/* ===== Sound (Web Audio, no files) ===== */
+let AC;
+function tone(f,at,dur,type='sine',vol=.16,to){ const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime+at;
+  o.type=type; o.frequency.setValueAtTime(f,t); if(to) o.frequency.exponentialRampToValueAtTime(to,t+dur);
+  g.gain.setValueAtTime(.0001,t); g.gain.exponentialRampToValueAtTime(vol,t+.012); g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  o.connect(g).connect(AC.destination); o.start(t); o.stop(t+dur+.05); }
+function flick(){ const n=AC.sampleRate*.05|0,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0); for(let i=0;i<n;i++) d[i]=(Math.random()*2-1)*(1-i/n)**3;
+  const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain(); s.buffer=b; f.type='bandpass'; f.frequency.value=1900; g.gain.value=.3; s.connect(f).connect(g).connect(AC.destination); s.start(); }
+const SND={
+  click(){ flick(); }, tick(){ tone(950,0,.05,'square',.03); },
+  good(){ flick(); tone(523,.08,.16,'triangle'); tone(784,.18,.28,'triangle'); },
+  bad(){ flick(); tone(330,.08,.2,'triangle'); tone(220,.24,.36,'triangle'); },
+  neutral(){ flick(); tone(196,.06,.28,'sine',.2,150); },
+  chime(){ [0,.45,.9].forEach(t=>{ tone(880,t,.7); tone(1320,t,.5,'sine',.08); }); },
+  win(){ flick(); [523,659,784,1047].forEach((f,i)=>tone(f,.1+i*.13,.35,'triangle')); [523,659,784,1047].forEach(f=>tone(f,.68,1.6,'triangle',.09)); },
+  assassin(){ flick(); [55,110,116.5,155.6,233].forEach(f=>tone(f,.1,2.6,'sawtooth',.07,f*.94)); tone(70,.1,1.2,'sine',.4,32); }
+};
+function play(n){ if(muted) return; try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)(); if(AC.state==='suspended') AC.resume(); SND[n](); }catch(e){} }
+
+/* ===== Keycard view ===== */
+let keyCode='';
+function setHash(h){ try{ history.replaceState(null,'',h||location.pathname+location.search); }catch(e){ try{location.hash=h}catch(_){} } }
+function showKey(code){
+  closeAll(); document.documentElement.classList.add('keymode'); $('host').hidden=true; $('key').hidden=false;
+  const c=canon(code); $('keyAsk').hidden=!!c; $('keyCard').hidden=!c; $('keyErr').textContent='';
+  if(!c){ setHash('#key'); $('keyIn').value=''; return; }
+  const b=makeBoard(c); keyCode=b.code; setHash('#key='+encodeURIComponent(b.code));
+  const f=b.first; $('keyCode').textContent=b.code;
+  $('keyFirst').className='t'+f; $('keyFirst').innerHTML=ico(f)+`${NAME[f]} goes first: 9 words, ${NAME[other(f)]} has 8`;
+  const gone=new Set((store.get('marks')||{})[b.code]||[]);
+  $('keyGrid').innerHTML=b.words.map((w,i)=>`<button class="kc t${b.key[i]}${gone.has(i)?' gone':''}" data-i="${i}" aria-pressed="${gone.has(i)}" aria-label="${w}, ${KIND[b.key[i]]}" style="--n:${Math.max(w.length,4)}">${ico(b.key[i])}<span class="word">${w}</span></button>`).join('');
+}
+function showHost(){
+  document.documentElement.classList.remove('keymode');
+  setHash(''); $('key').hidden=true; $('host').hidden=false;
+  if(!G){ const g=store.get('game');
+    if(g&&canon(g.code)&&g.S&&Array.isArray(g.S.rev)&&g.S.rev.length===25){ G=makeBoard(g.code); S=g.S; hist=g.hist||[]; resetT(); buildCards(); render(); }
+    else newGame(); }
+  else render();
+}
+$('keyGrid').onclick=e=>{ const b=e.target.closest('.kc'); if(!b) return; b.setAttribute('aria-pressed',b.classList.toggle('gone'));
+  store.set('marks',{[keyCode]:[...document.querySelectorAll('.kc.gone')].map(x=>+x.dataset.i)}); };
+$('keyAsk').onsubmit=e=>{ e.preventDefault(); const c=canon($('keyIn').value); if(!c){ $('keyErr').textContent='Enter the code from the shared board, like AGENT-42.'; return; } document.activeElement.blur(); showKey(c); };
+$('keyChange').onclick=()=>{ showKey(''); $('keyIn').focus(); };
+$('toHost1').onclick=$('toHost2').onclick=showHost;
+
+/* ===== Buttons and dialogs ===== */
+function closeAll(){ document.querySelectorAll('dialog[open]').forEach(d=>d.close()); }
+async function copy(text,btn){ const old=btn.dataset.l||(btn.dataset.l=btn.textContent); let ok=false;
+  try{ await navigator.clipboard.writeText(text); ok=true; }catch(e){
+    const a=document.createElement('textarea'); a.value=text; btn.parentNode.append(a); a.select(); try{ok=document.execCommand('copy')}catch(_){} a.remove(); btn.focus(); }
+  btn.textContent=ok?'Copied':'Copy failed'; setTimeout(()=>btn.textContent=old,1500); }
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+$('board').onclick=e=>{ const c=e.target.closest('.card'); if(c&&!c.disabled) reveal(+c.dataset.i); };
+$('undoBtn').onclick=$('winUndo').onclick=undo;
+$('endBtn').onclick=endTurn;
+$('newBtn').onclick=askNew; $('newYes').onclick=$('winNew').onclick=$('againBtn').onclick=newGame;
+$('winSee').onclick=()=>$('win').close(); $('win').onclose=stopConfetti;
+$('muteBtn').onclick=()=>{ muted=!muted; store.set('muted',muted); render(); play('good'); };
+$('fullBtn').onclick=()=>{ const d=document; (d.fullscreenElement?d.exitFullscreen():d.documentElement.requestFullscreen?.())?.catch?.(()=>{}); };
+document.onfullscreenchange=()=>$('fullBtn').textContent=document.fullscreenElement?'Exit full screen':'Full screen';
+$('codeBtn').onclick=()=>{ $('dCodeT').textContent=G.code; $('loadIn').value=''; $('loadErr').textContent=''; $('dCode').showModal(); };
+$('copyCode').onclick=e=>copy(G.code,e.target);
+$('loadForm').onsubmit=e=>{ e.preventDefault(); const c=canon($('loadIn').value); if(!c){ $('loadErr').textContent='Enter a code using letters or numbers.'; return; } start(c); };
+const isLocal=location.protocol==='file:';
+let armed=0;
+$('keyBtn').onclick=()=>{ armed=0; $('showHere').textContent='Show key on this screen'; $('dKeyT').textContent=G.code;
+  $('linkHelp').textContent=isLocal?'This board is running from a file on your computer, so a link will not work for them. Send them the file, or put it online first.':'Or send each spymaster the direct link in a private message.';
+  $('copyLink').hidden=isLocal; $('dKey').showModal(); };
+$('copyLink').onclick=e=>copy(location.href.split('#')[0]+'#key='+encodeURIComponent(G.code),e.target);
+$('showHere').onclick=()=>{ if(!armed){ armed=1; $('showHere').textContent='Click again to reveal all answers'; return; } pauseT(); showKey(G.code); };
+document.onkeydown=e=>{ if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&e.key.toLowerCase()==='z'&&!/INPUT|SELECT/.test(e.target.tagName)&&!$('host').hidden){ e.preventDefault(); undo(); } };
+
+/* ===== Start ===== */
+function route(){
+  const m=location.hash.match(/^#key(?:=(.*))?$/i);
+  if(m){ let c=m[1]||''; try{c=decodeURIComponent(c)}catch(e){} showKey(c); }
+  else if(!G&&Math.min(innerWidth,screen.width)<700) showKey('');   // phones start on the keycard screen
+  else showHost();
+}
+addEventListener('hashchange',route);
+route();
+</script>
+</body>
+</html>
